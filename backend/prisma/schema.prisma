@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js" // tells Prisma to generate a JavaScript/TypeScript client
+}
+
+datasource db {
+  provider = "postgresql" // we are using PostgreSQL as required
+}
+
+// TASKER MODEL
+// This represents a person who wants to do tasks on the Donezi marketplace.
+model Tasker {
+  id                Int          @id @default(autoincrement()) // unique ID for each tasker
+  fullName          String
+  email             String       @unique // must be unique so two taskers can't share the same email
+  phoneNumber       String
+  passwordHash      String       // we never store raw passwords, only hashed values
+  profilePhotoUrl   String?      // optional: path to uploaded profile photo
+  idPhotoUrl        String?      // optional: path to uploaded ID document photo
+  selfieUrl         String?      // optional: path to uploaded selfie
+  valueSummary      String?      // optional: short text describing what they offer
+  transportMethod   String?      // optional: e.g. "car", "bike", "public transport"
+  serviceCategories String[]     // array of strings, e.g. ["cleaning", "delivery"]
+  areasCovered      String[]     // array of locations/areas where they operate
+  status            TaskerStatus @default(PENDING) // lifecycle status of the tasker
+  createdAt         DateTime     @default(now()) // timestamp when the record was created
+
+  // TRUST & APPROVAL FIELDS (Phase 3)
+  // These fields help admins decide whether a tasker can participate fully in the marketplace.
+  isApproved      Boolean   @default(false) // false for all new taskers until an admin approves them
+  approvedAt      DateTime? // when the admin approved this tasker (null if never approved)
+  rejectedReason  String?   // optional admin-facing reason if the tasker was rejected
+  internalNotes   String?   // optional free text notes only admins can see
+
+  // One tasker can place many bids on different tasks.
+  bids              Bid[]
+}
+
+// ADMIN MODEL
+// This represents an internal admin user who can approve/reject taskers.
+model Admin {
+  id           Int      @id @default(autoincrement()) // unique ID for each admin
+  email        String   @unique // unique email for login
+  passwordHash String   // hashed admin password
+  createdAt    DateTime @default(now()) // timestamp when the admin was created
+}
+
+// ENUM FOR TASKER STATUS
+// This limits status to a fixed set of values, which keeps data clean.
+enum TaskerStatus {
+  PENDING   // default: tasker has signed up but not yet approved/rejected
+  APPROVED  // can fully use marketplace features (in later phases)
+  REJECTED  // application rejected
+  SUSPENDED // temporarily blocked from using the platform
+}
+
+// TASK MODEL
+// Represents a job posted by a client (no account required in Phase 2).
+model Task {
+  id                Int          @id @default(autoincrement()) // unique ID for each task
+  category          String       // e.g. "Cleaning", "Delivery"
+  originLocation    String       // where the task starts
+  destination       String?      // optional: where the task ends (for delivery-type tasks)
+  urgency           TaskUrgency  // how urgent the task is
+  description       String       // free text description from the client
+  status            TaskStatus   @default(OPEN) // lifecycle status of the task
+  createdAt         DateTime     @default(now()) // when the task was created
+
+  // Relationship: one task can have many bids from different taskers.
+  bids              Bid[]
+}
+
+// BID MODEL
+// Represents a price offer from a Tasker on a given Task.
+model Bid {
+  id        Int      @id @default(autoincrement()) // unique ID for each bid
+  price     Float    // the amount the tasker is willing to do the task for
+  createdAt DateTime @default(now())
+
+  // Foreign key to the Task this bid belongs to.
+  taskId    Int
+  task      Task     @relation(fields: [taskId], references: [id])
+
+  // Foreign key to the Tasker who placed the bid.
+  taskerId  Int
+  tasker    Tasker   @relation(fields: [taskerId], references: [id])
+
+  // Ensure one bid per tasker per task.
+  @@unique([taskId, taskerId])
+}
+
+// ENUM FOR TASK STATUS
+// Controls the lifecycle of a task, from creation to completion.
+enum TaskStatus {
+  OPEN         // task has been posted and is accepting bids
+  ASSIGNED     // client has selected a tasker, but work not started yet
+  IN_PROGRESS  // tasker is currently working on the task
+  COMPLETED    // task is done
+}
+
+// ENUM FOR TASK URGENCY
+// Helps taskers filter tasks based on how quickly they need to be done.
+enum TaskUrgency {
+  LOW
+  MEDIUM
+  HIGH
+}

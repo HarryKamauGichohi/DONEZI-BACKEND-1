@@ -1,8 +1,7 @@
 // src/controllers/adminAuthController.js
-// Controllers translate HTTP requests into service calls and return JSON responses.
-// This file handles Admin login.
+// Admin authentication controller (ES Modules)
 
-const { loginAdmin } = require("../services/adminAuthService");
+import { loginAdmin } from "../services/adminAuthService.js";
 
 /**
  * Handle Admin login.
@@ -12,7 +11,7 @@ const { loginAdmin } = require("../services/adminAuthService");
  *   "password": "supersecret"
  * }
  */
-async function handleAdminLogin(req, res) {
+export async function handleAdminLogin(req, res) {
   try {
     const { email, password } = req.body;
 
@@ -47,9 +46,3 @@ async function handleAdminLogin(req, res) {
     });
   }
 }
-
-module.exports = {
-  handleAdminLogin,
-};
-
-

@@ -1,26 +1,19 @@
 // src/controllers/taskerController.js
-// This controller contains Tasker-related endpoints that require authentication.
-// For Phase 1, we implement:
-// - GET /taskers/me          -> fetch the current logged-in tasker
-// - PATCH /taskers/me/media  -> upload profile photo, ID photo, and selfie
+// Tasker-related endpoints that require authentication
 
-const {
+import path from "path";
+import {
   getTaskerById,
   updateTaskerMedia,
-} = require("../services/taskerAuthService");
-const path = require("path");
+} from "../services/taskerAuthService.js";
 
 /**
  * GET /taskers/me
- * Requires a valid Tasker JWT (handled by authenticateTasker middleware).
- * Returns the current tasker's profile and status.
  */
-async function getCurrentTasker(req, res) {
+export async function getCurrentTasker(req, res) {
   try {
-    // The authenticateTasker middleware puts the taskerId onto req.user.
     const taskerId = req.user.taskerId;
 
-    // Fetch the full tasker record from the database.
     const tasker = await getTaskerById(taskerId);
 
     if (!tasker) {
@@ -42,7 +35,7 @@ async function getCurrentTasker(req, res) {
         valueSummary: tasker.valueSummary,
         status: tasker.status,
         isApproved: tasker.isApproved,
-        canBid, // FRONTEND: if this is false, block bidding and other marketplace actions
+        canBid,
         profilePhotoUrl: tasker.profilePhotoUrl,
         idPhotoUrl: tasker.idPhotoUrl,
         selfieUrl: tasker.selfieUrl,
@@ -59,51 +52,33 @@ async function getCurrentTasker(req, res) {
 
 /**
  * PATCH /taskers/me/media
- * Allows a logged-in tasker to upload:
- * - profilePhoto
- * - idPhoto
- * - selfie
- *
- * Multer (configured in src/utils/upload.js) has already stored the files on disk.
- * Here we:
- * - read the file paths from req.files
- * - store the relative paths in the Tasker record
  */
-async function uploadTaskerMedia(req, res) {
+export async function uploadTaskerMedia(req, res) {
   try {
     const taskerId = req.user.taskerId;
-
-    // req.files is populated by Multer's .fields() middleware.
-    // Each key (profilePhoto, idPhoto, selfie) is an array of files.
     const files = req.files || {};
 
-    // Helper to safely extract a relative path from a file object.
     const toRelativePath = (file) => {
       if (!file) return null;
 
-      // file.path is an absolute or long path on disk.
-      // We want a relative URL segment that the frontend can request via /uploads.
-      // Example: convert "C:\...\uploads\123-profilePhoto.jpg" to "uploads/123-profilePhoto.jpg"
       const absolutePath = file.path;
       const uploadsIndex = absolutePath.lastIndexOf("uploads");
 
       if (uploadsIndex === -1) {
-        // Fallback: just use the basename if we can't find "uploads" in the path.
-        return path.join("uploads", path.basename(absolutePath)).replace(/\\/g, "/");
+        return path
+          .join("uploads", path.basename(absolutePath))
+          .replace(/\\/g, "/");
       }
 
-      const relative = absolutePath.substring(uploadsIndex).replace(/\\/g, "/");
-      return relative;
+      return absolutePath
+        .substring(uploadsIndex)
+        .replace(/\\/g, "/");
     };
 
-    const profilePhotoFile = files.profilePhoto?.[0];
-    const idPhotoFile = files.idPhoto?.[0];
-    const selfieFile = files.selfie?.[0];
-
     const updatedTasker = await updateTaskerMedia(taskerId, {
-      profilePhotoUrl: toRelativePath(profilePhotoFile),
-      idPhotoUrl: toRelativePath(idPhotoFile),
-      selfieUrl: toRelativePath(selfieFile),
+      profilePhotoUrl: toRelativePath(files.profilePhoto?.[0]),
+      idPhotoUrl: toRelativePath(files.idPhoto?.[0]),
+      selfieUrl: toRelativePath(files.selfie?.[0]),
     });
 
     const canBid =
@@ -134,9 +109,3 @@ async function uploadTaskerMedia(req, res) {
     });
   }
 }
-
-module.exports = {
-  getCurrentTasker,
-  uploadTaskerMedia,
-};
-

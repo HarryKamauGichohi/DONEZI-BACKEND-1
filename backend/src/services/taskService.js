@@ -1,17 +1,18 @@
 // src/services/taskService.js
-// This "service" file contains the core business logic for:
-// - creating tasks (client posts a job, no account required)
-// - fetching tasks (for taskers to see the task feed)
-// - creating bids (taskers apply to tasks)
-// - fetching bids for a task
-// - assigning a task to a bid and updating task status
+// Core business logic for tasks & bids
 
-const prisma = require("../utils/prisma");
+import prisma from "../utils/prisma.js";
 
 /**
  * Create a new task posted by a client (no login required).
  */
-async function createTask({ category, originLocation, destination, urgency, description }) {
+export async function createTask({
+  category,
+  originLocation,
+  destination,
+  urgency,
+  description,
+}) {
   return prisma.task.create({
     data: {
       category,
@@ -26,27 +27,20 @@ async function createTask({ category, originLocation, destination, urgency, desc
 
 /**
  * Fetch tasks for the task feed.
- * Optional filters:
- * - category
- * - originLocation (simple contains match)
- * - urgency
  */
-async function listTasks({ category, originLocation, urgency }) {
+export async function listTasks({ category, originLocation, urgency }) {
   const where = {};
 
-  if (category) {
-    where.category = category;
-  }
+  if (category) where.category = category;
+
   if (originLocation) {
-    // Simple "contains" filter so taskers can search by area name or part of an address.
     where.originLocation = {
       contains: originLocation,
       mode: "insensitive",
     };
   }
-  if (urgency) {
-    where.urgency = urgency;
-  }
+
+  if (urgency) where.urgency = urgency;
 
   return prisma.task.findMany({
     where,
@@ -55,75 +49,61 @@ async function listTasks({ category, originLocation, urgency }) {
 }
 
 /**
- * Create a bid from a tasker on a specific task.
- * Enforces one bid per tasker per task.
+ * Create a bid from a tasker on a task.
  */
-async function createBid({ taskId, taskerId, price }) {
-  // Ensure the task exists and is still OPEN.
+export async function createBid({ taskId, taskerId, price }) {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
   });
 
   if (!task) {
-    const error = new Error("Task not found.");
-    error.code = "TASK_NOT_FOUND";
-    throw error;
+    const err = new Error("Task not found.");
+    err.code = "TASK_NOT_FOUND";
+    throw err;
   }
 
   if (task.status !== "OPEN") {
-    const error = new Error("Bids can only be placed on OPEN tasks.");
-    error.code = "TASK_NOT_OPEN";
-    throw error;
+    const err = new Error("Bids can only be placed on OPEN tasks.");
+    err.code = "TASK_NOT_OPEN";
+    throw err;
   }
 
-  // Check if this tasker already placed a bid on this task.
   const existingBid = await prisma.bid.findUnique({
     where: {
-      taskId_taskerId: {
-        taskId,
-        taskerId,
-      },
+      taskId_taskerId: { taskId, taskerId },
     },
   });
 
   if (existingBid) {
-    const error = new Error("You have already placed a bid on this task.");
-    error.code = "BID_ALREADY_EXISTS";
-    throw error;
+    const err = new Error("You have already placed a bid on this task.");
+    err.code = "BID_ALREADY_EXISTS";
+    throw err;
   }
 
-  // Create the new bid.
-  const bid = await prisma.bid.create({
+  return prisma.bid.create({
     data: {
       taskId,
       taskerId,
       price,
     },
   });
-
-  return bid;
 }
 
 /**
- * Fetch all bids for a given task, including basic tasker info.
+ * Fetch all bids for a task.
  */
-async function listBidsForTask(taskId) {
+export async function listBidsForTask(taskId) {
   return prisma.bid.findMany({
     where: { taskId },
-    include: {
-      tasker: true, // we need name, photo, valueSummary, etc.
-    },
+    include: { tasker: true },
     orderBy: { createdAt: "asc" },
   });
 }
 
 /**
- * Assign a task to a specific bid and update the task status.
- * - Only possible when the task is OPEN.
- * - Sets the task status to ASSIGNED.
+ * Assign a task to a bid.
  */
-async function assignTaskToBid({ taskId, bidId }) {
-  // Ensure the bid belongs to the given task and load related data.
+export async function assignTaskToBid({ taskId, bidId }) {
   const bid = await prisma.bid.findUnique({
     where: { id: bidId },
     include: {
@@ -133,52 +113,32 @@ async function assignTaskToBid({ taskId, bidId }) {
   });
 
   if (!bid || bid.taskId !== taskId) {
-    const error = new Error("Bid not found for this task.");
-    error.code = "BID_NOT_FOUND";
-    throw error;
+    const err = new Error("Bid not found for this task.");
+    err.code = "BID_NOT_FOUND";
+    throw err;
   }
 
   if (bid.task.status !== "OPEN") {
-    const error = new Error("Only OPEN tasks can be assigned.");
-    error.code = "TASK_NOT_OPEN";
-    throw error;
+    const err = new Error("Only OPEN tasks can be assigned.");
+    err.code = "TASK_NOT_OPEN";
+    throw err;
   }
 
-  // SECURITY: Do not allow assigning work to an unapproved tasker.
-  const taskerApproved =
-    bid.tasker &&
-    bid.tasker.status === "APPROVED" &&
-    bid.tasker.isApproved === true;
+  const approved =
+    bid.tasker?.status === "APPROVED" && bid.tasker?.isApproved === true;
 
-  if (!taskerApproved) {
-    const error = new Error(
+  if (!approved) {
+    const err = new Error(
       "This tasker is not approved and cannot be assigned tasks."
     );
-    error.code = "TASKER_NOT_APPROVED";
-    throw error;
+    err.code = "TASKER_NOT_APPROVED";
+    throw err;
   }
 
-  // For simplicity, we only change the task's status to ASSIGNED here.
-  // In a later phase you could add fields like assignedTaskerId or selectedBidId.
   const updatedTask = await prisma.task.update({
     where: { id: taskId },
-    data: {
-      status: "ASSIGNED",
-    },
+    data: { status: "ASSIGNED" },
   });
 
-  return {
-    task: updatedTask,
-    bid,
-  };
+  return { task: updatedTask, bid };
 }
-
-module.exports = {
-  createTask,
-  listTasks,
-  createBid,
-  listBidsForTask,
-  assignTaskToBid,
-};
-
-

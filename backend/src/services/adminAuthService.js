@@ -1,15 +1,12 @@
 // src/services/adminAuthService.js
 // Business logic for Admin authentication and admin-only actions.
 
-const bcrypt = require("bcryptjs"); // used to compare admin passwords safely
-const prisma = require("../utils/prisma"); // shared Prisma client
-const { generateToken } = require("../utils/jwt"); // helper to create JWT tokens
-
+import bcrypt from "bcryptjs";          // compare admin passwords safely
+import prisma from "../utils/prisma.js"; // shared Prisma client
+import { generateToken } from "../utils/jwt.js"; // helper to create JWT tokens
+ 
 /**
  * Log in an admin by email + password.
- * - Looks up the admin in the database.
- * - Compares the provided password to the stored hash.
- * - Returns a JWT token and admin profile info.
  */
 async function loginAdmin({ email, password }) {
   const admin = await prisma.admin.findUnique({
@@ -37,7 +34,6 @@ async function loginAdmin({ email, password }) {
 
 /**
  * Fetch all taskers (for admin dashboard).
- * Includes status and approval info so the admin can see who needs review.
  */
 async function listAllTaskers() {
   return prisma.tasker.findMany({
@@ -46,8 +42,7 @@ async function listAllTaskers() {
 }
 
 /**
- * Fetch only pending (not yet approved) taskers.
- * Helpful for an "Approval queue" in the admin dashboard.
+ * Fetch only pending taskers.
  */
 async function listPendingTaskers() {
   return prisma.tasker.findMany({
@@ -60,7 +55,7 @@ async function listPendingTaskers() {
 }
 
 /**
- * Fetch a single tasker by ID with all admin-relevant fields.
+ * Fetch a single tasker by ID for admin.
  */
 async function getTaskerByIdForAdmin(taskerId) {
   const id = typeof taskerId === "string" ? parseInt(taskerId, 10) : taskerId;
@@ -71,8 +66,7 @@ async function getTaskerByIdForAdmin(taskerId) {
 }
 
 /**
- * Generic status update helper (kept for backwards compatibility).
- * In Phase 3 we prefer approveTasker / rejectTasker for clarity.
+ * Update tasker status (legacy).
  */
 async function updateTaskerStatus(taskerId, newStatus) {
   const allowedStatuses = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"];
@@ -87,20 +81,14 @@ async function updateTaskerStatus(taskerId, newStatus) {
 
   const id = typeof taskerId === "string" ? parseInt(taskerId, 10) : taskerId;
 
-  const updated = await prisma.tasker.update({
+  return prisma.tasker.update({
     where: { id },
     data: { status: newStatus },
   });
-
-  return updated;
 }
 
 /**
- * Approve a tasker:
- * - Mark as approved
- * - Set status to APPROVED
- * - Record approval time
- * - Optionally store internal notes
+ * Approve a tasker.
  */
 async function approveTasker(taskerId, internalNotes) {
   const id = typeof taskerId === "string" ? parseInt(taskerId, 10) : taskerId;
@@ -118,11 +106,7 @@ async function approveTasker(taskerId, internalNotes) {
 }
 
 /**
- * Reject a tasker:
- * - Mark as not approved
- * - Set status to REJECTED
- * - Store a human-readable rejection reason for admins
- * - Optionally store internal notes
+ * Reject a tasker.
  */
 async function rejectTasker(taskerId, rejectedReason, internalNotes) {
   const id = typeof taskerId === "string" ? parseInt(taskerId, 10) : taskerId;
@@ -139,7 +123,8 @@ async function rejectTasker(taskerId, rejectedReason, internalNotes) {
   });
 }
 
-module.exports = {
+// ✅ ES MODULE EXPORTS (THIS FIXES YOUR ERROR)
+export {
   loginAdmin,
   listAllTaskers,
   listPendingTaskers,
@@ -148,5 +133,3 @@ module.exports = {
   approveTasker,
   rejectTasker,
 };
-
-

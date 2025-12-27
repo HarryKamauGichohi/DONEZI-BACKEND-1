@@ -3,17 +3,22 @@
 import express from "express";
 import {
   handleCreateTask,
+  handleCreateTaskAsClient,
   handleListTasks,
   handleCreateBid,
   handleListBidsForTask,
   handleAssignTask,
+  handleUpdateTaskStatus,
 } from "../controllers/taskController.js";
-import { authenticateTasker } from "../middleware/authMiddleware.js";
+import { authenticateTasker, authenticateClient } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// POST /tasks
+// POST /tasks (unauthenticated - for backward compatibility)
 router.post("/", handleCreateTask);
+
+// POST /tasks/client (authenticated - links task to client)
+router.post("/client", authenticateClient, handleCreateTaskAsClient);
 
 // GET /tasks
 router.get("/", handleListTasks);
@@ -26,5 +31,8 @@ router.get("/:taskId/bids", handleListBidsForTask);
 
 // POST /tasks/:taskId/assign
 router.post("/:taskId/assign", handleAssignTask);
+
+// PATCH /tasks/:taskId/status - Update task status (IN_PROGRESS, COMPLETED)
+router.patch("/:taskId/status", handleUpdateTaskStatus);
 
 export default router;

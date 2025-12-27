@@ -4,7 +4,8 @@
 import prisma from "../utils/prisma.js";
 
 /**
- * Create a new task posted by a client (no login required).
+ * Create a new task posted by a client.
+ * clientId is optional for backward compatibility.
  */
 export async function createTask({
   category,
@@ -12,6 +13,7 @@ export async function createTask({
   destination,
   urgency,
   description,
+  clientId,
 }) {
   return prisma.task.create({
     data: {
@@ -20,6 +22,7 @@ export async function createTask({
       destination,
       urgency,
       description,
+      clientId: clientId || null,
       // status defaults to OPEN via Prisma schema
     },
   });
@@ -141,4 +144,139 @@ export async function assignTaskToBid({ taskId, bidId }) {
   });
 
   return { task: updatedTask, bid };
+}
+
+/**
+ * Update task status.
+ * Used for:
+ * - IN_PROGRESS: After payment is completed
+ * - COMPLETED: When client marks task as done
+ * 
+ * This function validates the status transition:
+ * - ASSIGNED -> IN_PROGRESS (after payment)
+ * - IN_PROGRESS -> COMPLETED (task done)
+ */
+export async function updateTaskStatus({ taskId, status }) {
+  // Validate status value
+  const validStatuses = ["IN_PROGRESS", "COMPLETED"];
+  if (!validStatuses.includes(status)) {
+    const err = new Error(`Invalid status. Must be one of: ${validStatuses.join(", ")}`);
+    err.code = "INVALID_STATUS";
+    throw err;
+  }
+
+  // Get current task
+  const task = await prisma.task.findUnique({
+    where: { id: taskId },
+  });
+
+  if (!task) {
+    const err = new Error("Task not found.");
+    err.code = "TASK_NOT_FOUND";
+    throw err;
+  }
+
+  // Validate status transitions
+  if (status === "IN_PROGRESS" && task.status !== "ASSIGNED") {
+    const err = new Error("Task must be ASSIGNED before it can be IN_PROGRESS.");
+    err.code = "INVALID_STATUS_TRANSITION";
+    throw err;
+  }
+
+  if (status === "COMPLETED" && task.status !== "IN_PROGRESS") {
+    const err = new Error("Task must be IN_PROGRESS before it can be COMPLETED.");
+    err.code = "INVALID_STATUS_TRANSITION";
+    throw err;
+  }
+
+  // Update the task status
+  const updatedTask = await prisma.task.update({
+    where: { id: taskId },
+    data: { status },
+  });
+
+  return updatedTask;
+}
+
+/**
+ * Get all bids placed by a tasker.
+ */
+export async function getTaskerBids(taskerId) {
+  return prisma.bid.findMany({
+    where: { taskerId },
+    include: {
+      task: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * Get tasks assigned to a tasker (ASSIGNED or IN_PROGRESS status).
+ */
+export async function getTaskerAssignedTasks(taskerId) {
+  return prisma.task.findMany({
+    where: {
+      assignedTaskerId: taskerId,
+      status: { in: ["ASSIGNED", "IN_PROGRESS"] },
+    },
+    include: {
+      client: {
+        select: {
+          id: true,
+          username: true,
+          phoneNumber: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * Get completed tasks for a tasker.
+ */
+export async function getTaskerCompletedTasks(taskerId) {
+  return prisma.task.findMany({
+    where: {
+      assignedTaskerId: taskerId,
+      status: "COMPLETED",
+    },
+    include: {
+      review: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * Start a task (change status from ASSIGNED to IN_PROGRESS).
+ */
+export async function startTask(taskId, taskerId) {
+  const task = await prisma.task.findUnique({
+    where: { id: taskId },
+  });
+
+  if (!task) {
+    const err = new Error("Task not found.");
+    err.code = "TASK_NOT_FOUND";
+    throw err;
+  }
+
+  if (task.assignedTaskerId !== taskerId) {
+    const err = new Error("You are not assigned to this task.");
+    err.code = "NOT_ASSIGNED";
+    throw err;
+  }
+
+  if (task.status !== "ASSIGNED") {
+    const err = new Error("Task must be ASSIGNED to start it.");
+    err.code = "INVALID_STATUS";
+    throw err;
+  }
+
+  return prisma.task.update({
+    where: { id: taskId },
+    data: { status: "IN_PROGRESS" },
+  });
 }

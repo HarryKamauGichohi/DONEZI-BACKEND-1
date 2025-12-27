@@ -90,11 +90,11 @@ export async function getTaskerById(taskerId) {
 }
 
 /**
- * Update tasker media (profile photo, ID photo, selfie).
+ * Update tasker media (profile photo, ID photo front/back, selfie).
  */
 export async function updateTaskerMedia(
   taskerId,
-  { profilePhotoUrl, idPhotoUrl, selfieUrl }
+  { profilePhotoUrl, idPhotoUrl, idPhotoBackUrl, selfieUrl }
 ) {
   const id = typeof taskerId === "string" ? parseInt(taskerId, 10) : taskerId;
 
@@ -102,7 +102,35 @@ export async function updateTaskerMedia(
 
   if (profilePhotoUrl) dataToUpdate.profilePhotoUrl = profilePhotoUrl;
   if (idPhotoUrl) dataToUpdate.idPhotoUrl = idPhotoUrl;
+  if (idPhotoBackUrl) dataToUpdate.idPhotoBackUrl = idPhotoBackUrl;
   if (selfieUrl) dataToUpdate.selfieUrl = selfieUrl;
+
+  if (Object.keys(dataToUpdate).length === 0) {
+    return getTaskerById(id);
+  }
+
+  return prisma.tasker.update({
+    where: { id },
+    data: dataToUpdate,
+  });
+}
+
+/**
+ * Update tasker profile (valueSummary, isAvailable, excludedCategories, etc.)
+ */
+export async function updateTaskerProfile(
+  taskerId,
+  { valueSummary, isAvailable, excludedCategories, transportMethod, areasCovered }
+) {
+  const id = typeof taskerId === "string" ? parseInt(taskerId, 10) : taskerId;
+
+  const dataToUpdate = {};
+
+  if (valueSummary !== undefined) dataToUpdate.valueSummary = valueSummary;
+  if (isAvailable !== undefined) dataToUpdate.isAvailable = isAvailable;
+  if (excludedCategories !== undefined) dataToUpdate.excludedCategories = excludedCategories;
+  if (transportMethod !== undefined) dataToUpdate.transportMethod = transportMethod;
+  if (areasCovered !== undefined) dataToUpdate.areasCovered = areasCovered;
 
   if (Object.keys(dataToUpdate).length === 0) {
     return getTaskerById(id);

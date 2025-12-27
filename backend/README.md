@@ -543,6 +543,82 @@ The backend runs, the Prisma schema is valid, auth flows work, and the core mark
 
 ---
 
+## Phase 4: Frontend Integration Complete
+
+Phase 4 connects the **DONEZI FRONTEND** (Next.js) to this backend via HTTP APIs.
+
+### New Endpoint Added
+
+**`PATCH /tasks/:taskId/status`** - Update task status after payment or completion.
+
+Request body:
+```json
+{
+  "status": "IN_PROGRESS"  // or "COMPLETED"
+}
+```
+
+Valid status transitions:
+- `ASSIGNED` → `IN_PROGRESS` (after payment)
+- `IN_PROGRESS` → `COMPLETED` (task done)
+
+Response:
+```json
+{
+  "message": "Task status updated successfully.",
+  "task": { ... }
+}
+```
+
+### Frontend Integration Summary
+
+The DONEZI FRONTEND now:
+- Fetches all tasks from `GET /tasks`
+- Creates tasks via `POST /tasks`
+- Handles tasker signup/login via `/auth/tasker/*`
+- Handles admin login via `/auth/admin/login`
+- Fetches pending taskers via `GET /admin/taskers/pending`
+- Approves/rejects taskers via `POST /admin/taskers/:id/approve` or `/reject`
+- Places bids via `POST /tasks/:taskId/bids` (with tasker JWT)
+- Assigns tasks via `POST /tasks/:taskId/assign`
+- Updates task status via `PATCH /tasks/:taskId/status`
+
+### Payment Placeholder
+
+The frontend includes a payment modal that simulates M-Pesa STK Push. In production:
+1. Frontend sends phone number + amount to `POST /payments/mpesa/stkpush`
+2. Backend initiates M-Pesa STK Push
+3. User enters PIN on phone
+4. Backend receives callback and updates task status
+
+### Running Both Projects
+
+1. **Start Backend:**
+   ```bash
+   cd "DONEZI BACKEND/backend"
+   npm run dev
+   # Runs on http://localhost:4000
+   ```
+
+2. **Start Frontend:**
+   ```bash
+   cd "DONEZI FRONTEND"
+   npm run dev
+   # Runs on http://localhost:3000
+   ```
+
+3. **Test End-to-End:**
+   - Post a task as client
+   - Sign up as tasker
+   - Admin approves tasker
+   - Tasker places bid
+   - Client assigns task
+   - Client proceeds to payment
+   - Client marks task complete
+   - Client leaves review
+
+---
+
 ## Phase 3: Trust, Approval, and Frontend Integration
 
 Phase 3 adds three big things:

@@ -21,12 +21,15 @@ model Tasker {
   phoneNumber       String
   passwordHash      String       // we never store raw passwords, only hashed values
   profilePhotoUrl   String?      // optional: path to uploaded profile photo
-  idPhotoUrl        String?      // optional: path to uploaded ID document photo
+  idPhotoUrl        String?      // optional: path to uploaded ID document photo (front)
+  idPhotoBackUrl    String?      // optional: path to uploaded ID document photo (back)
   selfieUrl         String?      // optional: path to uploaded selfie
   valueSummary      String?      // optional: short text describing what they offer
   transportMethod   String?      // optional: e.g. "car", "bike", "public transport"
   serviceCategories String[]     // array of strings, e.g. ["cleaning", "delivery"]
   areasCovered      String[]     // array of locations/areas where they operate
+  excludedCategories String[]    // categories tasker doesn't want to see in feed
+  isAvailable       Boolean      @default(true) // whether tasker is currently available for tasks
   status            TaskerStatus @default(PENDING) // lifecycle status of the tasker
   createdAt         DateTime     @default(now()) // timestamp when the record was created
 
@@ -39,6 +42,12 @@ model Tasker {
 
   // One tasker can place many bids on different tasks.
   bids              Bid[]
+  
+  // One tasker can have many reviews from completed tasks.
+  reviews           Review[]
+  
+  // Tasks assigned to this tasker
+  assignedTasks     Task[]   @relation("AssignedTasks")
 }
 
 // ADMIN MODEL
@@ -48,6 +57,19 @@ model Admin {
   email        String   @unique // unique email for login
   passwordHash String   // hashed admin password
   createdAt    DateTime @default(now()) // timestamp when the admin was created
+}
+
+// CLIENT MODEL
+// This represents a person who posts tasks on the Donezi marketplace.
+model Client {
+  id           Int      @id @default(autoincrement()) // unique ID for each client
+  username     String   @unique // unique username for login
+  phoneNumber  String   // client's phone number
+  passwordHash String   // hashed password
+  createdAt    DateTime @default(now()) // timestamp when the client was created
+
+  // One client can post many tasks
+  tasks        Task[]
 }
 
 // ENUM FOR TASKER STATUS
@@ -60,7 +82,7 @@ enum TaskerStatus {
 }
 
 // TASK MODEL
-// Represents a job posted by a client (no account required in Phase 2).
+// Represents a job posted by a client.
 model Task {
   id                Int          @id @default(autoincrement()) // unique ID for each task
   category          String       // e.g. "Cleaning", "Delivery"
@@ -71,8 +93,19 @@ model Task {
   status            TaskStatus   @default(OPEN) // lifecycle status of the task
   createdAt         DateTime     @default(now()) // when the task was created
 
+  // Foreign key to the Client who posted this task (optional for backward compatibility)
+  clientId          Int?
+  client            Client?      @relation(fields: [clientId], references: [id])
+
+  // Foreign key to the Tasker assigned to this task (set when client selects a bid)
+  assignedTaskerId  Int?
+  assignedTasker    Tasker?      @relation("AssignedTasks", fields: [assignedTaskerId], references: [id])
+
   // Relationship: one task can have many bids from different taskers.
   bids              Bid[]
+  
+  // One task can have one review after completion.
+  review            Review?
 }
 
 // BID MODEL
@@ -109,4 +142,21 @@ enum TaskUrgency {
   LOW
   MEDIUM
   HIGH
+}
+
+// REVIEW MODEL
+// Represents a review/rating left by a client for a tasker after task completion.
+model Review {
+  id        Int      @id @default(autoincrement())
+  rating    Int      // 1-5 star rating
+  comment   String?  // optional text comment
+  createdAt DateTime @default(now())
+
+  // Foreign key to the Task this review is for
+  taskId    Int      @unique // one review per task
+  task      Task     @relation(fields: [taskId], references: [id])
+
+  // Foreign key to the Tasker being reviewed
+  taskerId  Int
+  tasker    Tasker   @relation(fields: [taskerId], references: [id])
 }

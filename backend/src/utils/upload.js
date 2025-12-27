@@ -47,5 +47,6 @@ const upload = multer({
 export const uploadTaskerFiles = upload.fields([
   { name: "profilePhoto", maxCount: 1 },
   { name: "idPhoto", maxCount: 1 },
+  { name: "idPhotoBack", maxCount: 1 },
   { name: "selfie", maxCount: 1 },
 ]);

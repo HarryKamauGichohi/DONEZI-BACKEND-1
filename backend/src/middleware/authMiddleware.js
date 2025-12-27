@@ -86,3 +86,37 @@ export function authenticateAdmin(req, res, next) {
     });
   }
 }
+
+/**
+ * Middleware: Authenticate Client
+ */
+export function authenticateClient(req, res, next) {
+  try {
+    const token = getTokenFromHeader(req);
+
+    if (!token) {
+      return res.status(401).json({
+        message: "Authentication token is missing.",
+      });
+    }
+
+    const decoded = verifyToken(token);
+
+    if (!decoded.clientId || decoded.role !== "CLIENT") {
+      return res.status(401).json({
+        message: "Invalid token or user role.",
+      });
+    }
+
+    req.user = {
+      clientId: decoded.clientId,
+      role: decoded.role,
+    };
+
+    next();
+  } catch (error) {
+    return res.status(401).json({
+      message: "Invalid or expired authentication token.",
+    });
+  }
+}

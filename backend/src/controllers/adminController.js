@@ -27,6 +27,7 @@ function formatTaskerForAdmin(tasker) {
     canBid: isApproved,
     profilePhotoUrl: tasker.profilePhotoUrl,
     idPhotoUrl: tasker.idPhotoUrl,
+    idPhotoBackUrl: tasker.idPhotoBackUrl,
     selfieUrl: tasker.selfieUrl,
     approvedAt: tasker.approvedAt,
     rejectedReason: tasker.rejectedReason,

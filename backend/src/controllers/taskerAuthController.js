@@ -1,28 +1,15 @@
 // src/controllers/taskerAuthController.js
-// Controllers translate between HTTP requests/responses and our service layer.
-// They:
-// - read data from the request (body, params, headers)
-// - call service functions
-// - send back a clean JSON response for the frontend
+// Tasker authentication controller (ES Modules)
 
-const {
+import {
   signupTasker,
   loginTasker,
-} = require("../services/taskerAuthService");
+} from "../services/taskerAuthService.js";
 
 /**
  * Handle Tasker signup.
- * Expected request body:
- * {
- *   "fullName": "Jane Doe",
- *   "email": "jane@example.com",
- *   "phoneNumber": "+123456789",
- *   "password": "secret123",
- *   "confirmPassword": "secret123",
- *   "valueSummary": "Professional cleaner with 5 years of experience"
- * }
  */
-async function handleTaskerSignup(req, res) {
+export async function handleTaskerSignup(req, res) {
   try {
     const {
       fullName,
@@ -33,7 +20,6 @@ async function handleTaskerSignup(req, res) {
       valueSummary,
     } = req.body;
 
-    // Basic validation to ensure required fields are present.
     if (!fullName || !email || !phoneNumber || !password || !confirmPassword) {
       return res.status(400).json({
         message:
@@ -41,14 +27,12 @@ async function handleTaskerSignup(req, res) {
       });
     }
 
-    // Check that the password confirmation matches.
     if (password !== confirmPassword) {
       return res.status(400).json({
         message: "Password and confirmPassword do not match.",
       });
     }
 
-    // Call the service layer to actually create the tasker.
     const { tasker, token } = await signupTasker({
       fullName,
       email,
@@ -57,11 +41,8 @@ async function handleTaskerSignup(req, res) {
       valueSummary,
     });
 
-    // For the frontend, it's useful to clearly signal if the tasker can bid or not.
-    // In Phase 3, a tasker can bid only when BOTH:
-    // - status === "APPROVED"
-    // - isApproved === true
-    const canBid = tasker.status === "APPROVED" && tasker.isApproved === true;
+    const canBid =
+      tasker.status === "APPROVED" && tasker.isApproved === true;
 
     return res.status(201).json({
       message: "Tasker signup successful.",
@@ -72,14 +53,13 @@ async function handleTaskerSignup(req, res) {
         email: tasker.email,
         phoneNumber: tasker.phoneNumber,
         valueSummary: tasker.valueSummary,
-        status: tasker.status, // e.g. "PENDING" right after signup
+        status: tasker.status,
         isApproved: tasker.isApproved,
-        canBid, // false until an admin approves the account
+        canBid,
         createdAt: tasker.createdAt,
       },
     });
   } catch (error) {
-    // Handle known errors gracefully with a friendly message and specific code.
     if (error.code === "EMAIL_IN_USE") {
       return res.status(409).json({
         message: error.message,
@@ -96,13 +76,8 @@ async function handleTaskerSignup(req, res) {
 
 /**
  * Handle Tasker login.
- * Expected request body:
- * {
- *   "email": "jane@example.com",
- *   "password": "secret123"
- * }
  */
-async function handleTaskerLogin(req, res) {
+export async function handleTaskerLogin(req, res) {
   try {
     const { email, password } = req.body;
 
@@ -112,10 +87,10 @@ async function handleTaskerLogin(req, res) {
       });
     }
 
-    // Delegate the core login logic to the service.
     const { tasker, token } = await loginTasker({ email, password });
 
-    const canBid = tasker.status === "APPROVED" && tasker.isApproved === true;
+    const canBid =
+      tasker.status === "APPROVED" && tasker.isApproved === true;
 
     return res.status(200).json({
       message: "Tasker login successful.",
@@ -146,10 +121,3 @@ async function handleTaskerLogin(req, res) {
     });
   }
 }
-
-module.exports = {
-  handleTaskerSignup,
-  handleTaskerLogin,
-};
-
-

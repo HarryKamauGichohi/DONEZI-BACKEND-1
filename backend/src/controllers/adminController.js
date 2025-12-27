@@ -1,14 +1,14 @@
 // src/controllers/adminController.js
 // Admin-only endpoints: list taskers, review them, and approve/reject them.
 
-const {
+import {
   listAllTaskers,
   listPendingTaskers,
   getTaskerByIdForAdmin,
   updateTaskerStatus,
   approveTasker,
   rejectTasker,
-} = require("../services/adminAuthService");
+} from "../services/adminAuthService.js";
 
 /**
  * Helper: shape tasker data for admin responses (includes approval info).
@@ -27,6 +27,7 @@ function formatTaskerForAdmin(tasker) {
     canBid: isApproved,
     profilePhotoUrl: tasker.profilePhotoUrl,
     idPhotoUrl: tasker.idPhotoUrl,
+    idPhotoBackUrl: tasker.idPhotoBackUrl,
     selfieUrl: tasker.selfieUrl,
     approvedAt: tasker.approvedAt,
     rejectedReason: tasker.rejectedReason,
@@ -37,7 +38,6 @@ function formatTaskerForAdmin(tasker) {
 
 /**
  * GET /admin/taskers
- * Returns all taskers so the admin can review their status.
  */
 async function getAllTaskers(req, res) {
   try {
@@ -58,7 +58,6 @@ async function getAllTaskers(req, res) {
 
 /**
  * GET /admin/taskers/pending
- * Returns only taskers whose accounts are still under review.
  */
 async function getPendingTaskers(req, res) {
   try {
@@ -79,7 +78,6 @@ async function getPendingTaskers(req, res) {
 
 /**
  * GET /admin/taskers/:id
- * Returns full details for a single tasker (for the admin review screen).
  */
 async function getTaskerDetails(req, res) {
   try {
@@ -87,9 +85,7 @@ async function getTaskerDetails(req, res) {
     const tasker = await getTaskerByIdForAdmin(id);
 
     if (!tasker) {
-      return res.status(404).json({
-        message: "Tasker not found.",
-      });
+      return res.status(404).json({ message: "Tasker not found." });
     }
 
     return res.status(200).json({
@@ -106,8 +102,6 @@ async function getTaskerDetails(req, res) {
 
 /**
  * PATCH /admin/taskers/:id/status
- * (Legacy endpoint) Allows an admin to update a tasker's status directly.
- * In Phase 3 we prefer the more explicit approve/reject endpoints below.
  */
 async function changeTaskerStatus(req, res) {
   try {
@@ -144,8 +138,6 @@ async function changeTaskerStatus(req, res) {
 
 /**
  * POST /admin/taskers/:id/approve
- * Approves a tasker and allows them to bid on tasks.
- * Optional body: { "internalNotes": "Good documentation, verified ID" }
  */
 async function approveTaskerHandler(req, res) {
   try {
@@ -168,8 +160,6 @@ async function approveTaskerHandler(req, res) {
 
 /**
  * POST /admin/taskers/:id/reject
- * Rejects a tasker and prevents them from bidding.
- * Body expects: { "rejectedReason": "ID document unclear", "internalNotes": "Optional notes" }
  */
 async function rejectTaskerHandler(req, res) {
   try {
@@ -190,7 +180,8 @@ async function rejectTaskerHandler(req, res) {
   }
 }
 
-module.exports = {
+// ✅ ES module exports (THIS FIXES YOUR ERROR)
+export {
   getAllTaskers,
   getPendingTaskers,
   getTaskerDetails,
@@ -198,4 +189,3 @@ module.exports = {
   approveTaskerHandler,
   rejectTaskerHandler,
 };
-

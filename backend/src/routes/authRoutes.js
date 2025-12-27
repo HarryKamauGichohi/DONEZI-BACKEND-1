@@ -1,33 +1,38 @@
 // src/routes/authRoutes.js
-// This file defines all authentication-related HTTP routes (URLs).
-// In Phase 1, we only handle Tasker signup and login.
-//
-// The base path for these routes is /auth (configured in app.js).
-// That means:
-// - POST /auth/tasker/signup
-// - POST /auth/tasker/login
+// Authentication-related routes (Tasker + Admin + Client)
 
-const express = require("express");
-const {
+import express from "express";
+import {
   handleTaskerSignup,
   handleTaskerLogin,
-} = require("../controllers/taskerAuthController");
-const { handleAdminLogin } = require("../controllers/adminAuthController");
+} from "../controllers/taskerAuthController.js";
+import { handleAdminLogin } from "../controllers/adminAuthController.js";
+import {
+  handleClientSignup,
+  handleClientLogin,
+} from "../controllers/clientController.js";
 
-// Create a new "router" object for grouping related routes.
+// Create router
 const router = express.Router();
 
 // POST /auth/tasker/signup
-// Creates a new Tasker account and returns a JWT token plus profile info.
 router.post("/tasker/signup", handleTaskerSignup);
 
 // POST /auth/tasker/login
-// Logs an existing Tasker in and returns a JWT token plus profile info.
 router.post("/tasker/login", handleTaskerLogin);
 
 // POST /auth/admin/login
-// Logs an Admin in and returns a JWT token plus admin info.
 router.post("/admin/login", handleAdminLogin);
 
-// Export the router so app.js can mount it under the /auth prefix.
-module.exports = router;
+// POST /auth/client/signup
+router.post("/client/signup", handleClientSignup);
+
+// POST /auth/client/login
+router.post("/client/login", handleClientLogin);
+
+// ✅ DEFAULT EXPORT (required for `import authRoutes from ...`)
+export default router;
+
+router.get("/test", (req, res) => {
+  res.send("auth routes working");
+});

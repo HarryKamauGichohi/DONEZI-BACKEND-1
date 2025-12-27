@@ -1,57 +1,48 @@
-// src/app.js
-// This file sets up the main Express application:
-// - loads environment variables
-// - configures global middleware
-// - registers all API routes
+import express from "express";
+import dotenv from "dotenv";
+import cors from "cors";
+import path from "path";
+import { fileURLToPath } from "url";
 
-const express = require("express"); // Express is the web framework we use to handle HTTP requests
-const dotenv = require("dotenv"); // dotenv loads environment variables from a .env file
-const path = require("path"); // path helps us work with file and folder paths in a safe way
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-// Load environment variables from .env file into process.env
 dotenv.config();
 
-// Create a new Express application instance
 const app = express();
 
-// ===== GLOBAL MIDDLEWARE =====
+// ✅ CORS FIRST - Allow both Next.js frontend (3000) and Vite frontend (5173)
+app.use(
+  cors({
+    origin: ["http://localhost:3000", "http://localhost:5173"],
+    credentials: true,
+  })
+);
 
-// This middleware lets Express automatically parse JSON request bodies.
-// For example, it lets us read req.body.email from a JSON payload.
+// ❌ REMOVE app.options("*", cors()) → NOT NEEDED
+
 app.use(express.json());
 
-// This middleware serves static files (like uploaded images) from the "uploads" folder.
-// It allows a browser or API client to access files via URLs like /uploads/filename.jpg.
-app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
+// Static uploads - serve from src/uploads folder
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
-// ===== ROUTES REGISTRATION =====
+// Routes
+import authRoutes from "./routes/authRoutes.js";
+import taskerRoutes from "./routes/taskerRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
+import taskRoutes from "./routes/taskRoutes.js";
+import reviewRoutes from "./routes/reviewRoutes.js";
+import clientRoutes from "./routes/clientRoutes.js";
 
-// We will keep route definitions in separate files for clarity.
-// Here we simply import and register them.
-const authRoutes = require("./routes/authRoutes");
-const taskerRoutes = require("./routes/taskerRoutes");
-const adminRoutes = require("./routes/adminRoutes");
-const taskRoutes = require("./routes/taskRoutes");
-
-// All auth-related endpoints will start with /auth
 app.use("/auth", authRoutes);
-
-// Tasker-related endpoints (e.g. /taskers/me)
 app.use("/taskers", taskerRoutes);
-
-// Admin-related endpoints (protected)
 app.use("/admin", adminRoutes);
-
-// Core marketplace endpoints for tasks and bids
 app.use("/tasks", taskRoutes);
+app.use("/reviews", reviewRoutes);
+app.use("/clients", clientRoutes);
 
-// Simple health-check endpoint so we can verify the server is running.
-// You can open /health in a browser or API tool to see this.
 app.get("/health", (req, res) => {
-  res.json({ status: "ok", message: "Donezi backend is running (Phase 1 + 2)" });
+  res.json({ status: "ok", message: "Donezi backend is running" });
 });
 
-// Export the app so server.js can import and start it.
-module.exports = app;
-
-
+export default app;

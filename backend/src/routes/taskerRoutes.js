@@ -11,10 +11,13 @@ import {
   getMyPendingTasks,
   getMyCompletedTasks,
   handleStartTask,
+  handleDeleteTaskerAccount,
 } from "../controllers/taskerController.js";
+import { handleUpdatePortfolio } from "../controllers/taskerAuthController.js";
 import { handleGetTaskerReviews } from "../controllers/reviewController.js";
+import { handleTaskerChangeRequest, handleListUserRequests } from "../controllers/profileChangeController.js";
 import { authenticateTasker } from "../middleware/authMiddleware.js";
-import { uploadTaskerFiles } from "../utils/upload.js";
+import { uploadTaskerFiles, uploadTaskerPortfolio } from "../utils/upload.js";
 
 // Create a router for all /taskers/* routes.
 const router = express.Router();
@@ -33,6 +36,14 @@ router.patch(
   uploadTaskerMedia
 );
 
+// PATCH /taskers/me/portfolio
+router.patch(
+  "/me/portfolio",
+  authenticateTasker,
+  uploadTaskerPortfolio,
+  handleUpdatePortfolio
+);
+
 // GET /taskers/me/bids - Get all bids placed by the current tasker
 router.get("/me/bids", authenticateTasker, getMyBids);
 
@@ -47,6 +58,13 @@ router.get("/me/completed-tasks", authenticateTasker, getMyCompletedTasks);
 
 // POST /taskers/me/tasks/:taskId/start - Start a task
 router.post("/me/tasks/:taskId/start", authenticateTasker, handleStartTask);
+
+// POST /taskers/me/change-request - Request sensitive info change
+router.post("/me/change-request", authenticateTasker, handleTaskerChangeRequest);
+router.get('/me/change-requests', authenticateTasker, handleListUserRequests);
+
+// DELETE /taskers/me - Delete tasker account
+router.delete("/me", authenticateTasker, handleDeleteTaskerAccount);
 
 // GET /taskers/:taskerId/reviews - Get all reviews for a tasker (public)
 router.get("/:taskerId/reviews", handleGetTaskerReviews);

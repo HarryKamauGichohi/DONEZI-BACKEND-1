@@ -818,3 +818,192 @@ At this point you have a working, end-to-end MVP:
 - Taskers sign up, are reviewed by admins, and only then can bid.
 - Clients can post tasks, see bids, and select taskers, all through the React frontend. 
 
+---
+
+## Phase 3 (NEW): Admin Dashboard Features
+
+### NEW ADMIN CAPABILITIES
+
+Three new features have been added to the admin dashboard:
+
+#### 1. View All Clients and Their Tasks
+- **Endpoint**: `GET /admin/clients` (requires admin auth)
+- **Response**: List of all clients with their posted tasks, contact info, and task status
+- **Frontend**: New "Clients" tab in admin dashboard showing:
+  - Client username and phone number
+  - List of tasks posted by each client with status badges
+  - Quick access to chat with each client
+
+#### 2. Promote a Tasker to Admin
+- **Endpoint**: `POST /admin/taskers/:id/promote` (requires admin auth)
+- **Action**: Converts an approved tasker into an admin user
+- **How it works**: 
+  - Creates a new `Admin` record with the tasker's email
+  - Generates a temporary password (can be customized to send via email)
+- **Frontend**: "Promote" button appears on the All Taskers tab for approved taskers
+- **Note**: The generated password should be emailed to the tasker separately
+
+#### 3. Chat with Clients and Taskers
+- **Endpoints**:
+  - `POST /chat` – Admin posts a message to a client or tasker
+  - `GET /chat?userAType=ADMIN&userAId=1&userBType=CLIENT&userBId=2` – Fetch conversation history
+- **Message Storage**: Messages are stored in the new `Message` table in the database
+- **Frontend**: Chat modal in admin dashboard for real-time messaging with clients
+
+### NEW DATABASE SCHEMA
+
+A new `Message` model was added:
+
+```prisma
+model Message {
+  id           Int      @id @default(autoincrement())
+  senderType   String   // 'ADMIN' | 'CLIENT' | 'TASKER'
+  senderId     Int      // id of the sender
+  receiverType String   // 'ADMIN' | 'CLIENT' | 'TASKER'
+  receiverId   Int      // id of the receiver
+  content      String
+  createdAt    DateTime @default(now())
+
+  @@index([senderType, senderId])
+  @@index([receiverType, receiverId])
+}
+```
+
+### NEW API ENDPOINTS
+
+#### List all clients with tasks
+```
+GET /admin/clients
+Headers: Authorization: Bearer <admin_token>
+Response:
+{
+  "message": "Clients fetched successfully.",
+  "clients": [
+    {
+      "id": 1,
+      "username": "john_client",
+      "phoneNumber": "555-1234",
+      "createdAt": "2025-12-30T...",
+      "tasks": [
+        {
+          "id": 1,
+          "category": "Cleaning",
+          "originLocation": "Downtown",
+          "destination": "Uptown",
+          "urgency": "HIGH",
+          "description": "Clean apartment",
+          "status": "OPEN",
+          "createdAt": "2025-12-30T...",
+          "bids": [...],
+          "assignedTasker": null,
+          "review": null
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### Promote tasker to admin
+```
+POST /admin/taskers/:id/promote
+Headers: Authorization: Bearer <admin_token>
+Response:
+{
+  "message": "Tasker promoted to admin successfully.",
+  "admin": {
+    "id": 5,
+    "email": "tasker@example.com",
+    "createdAt": "2025-12-30T..."
+  }
+}
+```
+
+#### Post a chat message
+```
+POST /chat
+Headers: Authorization: Bearer <admin_token>
+Body:
+{
+  "senderType": "ADMIN",
+  "senderId": 1,
+  "receiverType": "CLIENT",
+  "receiverId": 2,
+  "content": "Hello! I have a question about your task..."
+}
+Response:
+{
+  "message": "Message created.",
+  "messageObj": {
+    "id": 42,
+    "senderType": "ADMIN",
+    "senderId": 1,
+    "receiverType": "CLIENT",
+    "receiverId": 2,
+    "content": "Hello! I have a question about your task...",
+    "createdAt": "2025-12-30T..."
+  }
+}
+```
+
+#### Fetch conversation history
+```
+GET /chat?userAType=ADMIN&userAId=1&userBType=CLIENT&userBId=2&limit=50
+Headers: Authorization: Bearer <admin_token>
+Response:
+{
+  "message": "Conversation fetched.",
+  "messages": [
+    {
+      "id": 42,
+      "senderType": "ADMIN",
+      "senderId": 1,
+      "receiverType": "CLIENT",
+      "receiverId": 2,
+      "content": "Hello! I have a question about your task...",
+      "createdAt": "2025-12-30T..."
+    },
+    ...
+  ]
+}
+```
+
+### FRONTEND UPDATES
+
+The admin dashboard now has:
+
+1. **Three tabs**: Pending Approvals, All Taskers, **Clients** (new)
+2. **Clients tab** shows:
+   - All registered clients with contact info
+   - Their posted tasks with status badges
+   - "Chat" button to open a chat modal with each client
+
+3. **All Taskers tab**:
+   - Added **"Promote"** button for approved taskers (alongside Suspend/Reactivate)
+
+4. **Chat Modal**:
+   - Shows message history with a client or tasker
+   - Real-time message sending
+   - Auto-scrolls to latest messages
+   - Send button and Enter key to submit
+
+### HOW TO USE
+
+1. **Log in as admin** at `/admin/login`
+2. **Go to Clients tab** to see all clients who have posted tasks
+3. **Click Chat** to open a conversation with a client
+4. **Type your message** and press Enter or click Send
+5. **Promote a tasker**:
+   - Go to "All Taskers" tab
+   - Find an approved tasker
+   - Click "Promote" button
+   - Confirm the action
+   - A new admin account is created with their email
+
+### IMPLEMENTATION NOTES
+
+- **Admin ID**: Currently hardcoded as `1` in the frontend chat functions. This should be updated to use the actual admin ID from the context/auth state.
+- **Passwords**: When promoting a tasker, a random password is generated. Consider implementing email notifications to send this password securely.
+- **Real-time**: Current implementation uses polling (fetch on button click). For real-time chat, consider adding WebSocket support later.
+
+```

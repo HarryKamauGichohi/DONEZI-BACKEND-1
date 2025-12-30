@@ -16,7 +16,7 @@ import { getTaskerById } from "../services/taskerAuthService.js";
  */
 export async function handleCreateTask(req, res) {
   try {
-    const { category, originLocation, destination, urgency, description } =
+    const { category, subcategory, originLocation, destination, urgency, description } =
       req.body;
 
     if (!category || !originLocation || !urgency || !description) {
@@ -32,6 +32,7 @@ export async function handleCreateTask(req, res) {
       destination,
       urgency,
       description,
+      subcategory,
     });
 
     return res.status(201).json({
@@ -48,17 +49,32 @@ export async function handleCreateTask(req, res) {
 
 /**
  * POST /tasks/client (authenticated - links task to client)
+ * Supports multipart/form-data for photo uploads
  */
 export async function handleCreateTaskAsClient(req, res) {
   try {
     const clientId = req.user.clientId;
-    const { category, originLocation, destination, urgency, description } =
+    const { category, subcategory, originLocation, destination, urgency, description } =
       req.body;
 
     if (!category || !originLocation || !urgency || !description) {
       return res.status(400).json({
         message:
           "category, originLocation, urgency, and description are required.",
+      });
+    }
+
+    // Process uploaded photos if any
+    let photoUrls = [];
+    if (req.files && req.files.length > 0) {
+      photoUrls = req.files.map((file) => {
+        // Extract relative path from absolute path
+        const absolutePath = file.path;
+        const uploadsIndex = absolutePath.lastIndexOf("uploads");
+        if (uploadsIndex === -1) {
+          return "uploads/" + file.filename;
+        }
+        return absolutePath.substring(uploadsIndex).replace(/\\/g, "/");
       });
     }
 
@@ -69,6 +85,8 @@ export async function handleCreateTaskAsClient(req, res) {
       urgency,
       description,
       clientId,
+      photoUrls,
+      subcategory,
     });
 
     return res.status(201).json({
@@ -88,9 +106,25 @@ export async function handleCreateTaskAsClient(req, res) {
  */
 export async function handleListTasks(req, res) {
   try {
-    const { category, originLocation, urgency } = req.query;
+    const {
+      search,
+      category,
+      originLocation,
+      destination,
+      urgency,
+      dateFrom,
+      dateTo
+    } = req.query;
 
-    const tasks = await listTasks({ category, originLocation, urgency });
+    const tasks = await listTasks({
+      search,
+      category,
+      originLocation,
+      destination,
+      urgency,
+      dateFrom,
+      dateTo
+    });
 
     return res.status(200).json({
       message: "Tasks fetched successfully.",

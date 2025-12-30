@@ -27,6 +27,8 @@ model Tasker {
   valueSummary      String?      // optional: short text describing what they offer
   transportMethod   String?      // optional: e.g. "car", "bike", "public transport"
   serviceCategories String[]     // array of strings, e.g. ["cleaning", "delivery"]
+  proficientCategories String[]   // categories tasker is very proficient in (required)
+  portfolioUrls     String[]     // optional: paths to portfolio photos/videos/documents
   areasCovered      String[]     // array of locations/areas where they operate
   excludedCategories String[]    // categories tasker doesn't want to see in feed
   isAvailable       Boolean      @default(true) // whether tasker is currently available for tasks
@@ -53,10 +55,20 @@ model Tasker {
 // ADMIN MODEL
 // This represents an internal admin user who can approve/reject taskers.
 model Admin {
-  id           Int      @id @default(autoincrement()) // unique ID for each admin
-  email        String   @unique // unique email for login
-  passwordHash String   // hashed admin password
-  createdAt    DateTime @default(now()) // timestamp when the admin was created
+  id             Int         @id @default(autoincrement()) // unique ID for each admin
+  email          String      @unique // unique email for login
+  passwordHash   String      // hashed admin password
+  isMasterAdmin  Boolean     @default(false) // Only one master admin exists
+  status         AdminStatus @default(ACTIVE) // Can be suspended or blocked
+  suspendedUntil DateTime?   // For temporary suspensions
+  createdAt      DateTime    @default(now()) // timestamp when the admin was created
+}
+
+// ENUM FOR ADMIN STATUS
+enum AdminStatus {
+  ACTIVE     // Can perform admin duties
+  SUSPENDED  // Temporarily blocked
+  BLOCKED    // Permanently blocked
 }
 
 // CLIENT MODEL
@@ -66,6 +78,7 @@ model Client {
   username     String   @unique // unique username for login
   phoneNumber  String   // client's phone number
   passwordHash String   // hashed password
+  isSuspended  Boolean  @default(false) // Admin can suspend client
   createdAt    DateTime @default(now()) // timestamp when the client was created
 
   // One client can post many tasks
@@ -86,11 +99,14 @@ enum TaskerStatus {
 model Task {
   id                Int          @id @default(autoincrement()) // unique ID for each task
   category          String       // e.g. "Cleaning", "Delivery"
+  subcategory       String?      // e.g. "Deep Cleaning", "Standard Cleaning"
   originLocation    String       // where the task starts
   destination       String?      // optional: where the task ends (for delivery-type tasks)
   urgency           TaskUrgency  // how urgent the task is
   description       String       // free text description from the client
+  photoUrls         String[]     // optional: array of uploaded task photo paths
   status            TaskStatus   @default(OPEN) // lifecycle status of the task
+  isBlockedFromBidding Boolean @default(false) // Admin can prevent new bids
   createdAt         DateTime     @default(now()) // when the task was created
 
   // Foreign key to the Client who posted this task (optional for backward compatibility)
@@ -134,6 +150,8 @@ enum TaskStatus {
   ASSIGNED     // client has selected a tasker, but work not started yet
   IN_PROGRESS  // tasker is currently working on the task
   COMPLETED    // task is done
+  SUSPENDED    // Admin has suspended the task (hidden)
+  REMOVED      // Admin has removed the task (soft delete)
 }
 
 // ENUM FOR TASK URGENCY
@@ -159,4 +177,43 @@ model Review {
   // Foreign key to the Tasker being reviewed
   taskerId  Int
   tasker    Tasker   @relation(fields: [taskerId], references: [id])
+}
+
+// MESSAGE MODEL - basic chat between Admins, Clients, and Taskers
+model Message {
+  id           Int      @id @default(autoincrement())
+  senderType   String   // 'ADMIN' | 'CLIENT' | 'TASKER'
+  senderId     Int      // id of the sender (refers to Admin/Client/Tasker depending on senderType)
+  receiverType String   // 'ADMIN' | 'CLIENT' | 'TASKER'
+  receiverId   Int      // id of the receiver
+  content      String
+  createdAt    DateTime @default(now())
+
+  @@index([senderType, senderId])
+  @@index([receiverType, receiverId])
+}
+
+// PROFILE CHANGE REQUEST MODEL
+// Stores pending profile change requests that need admin approval
+model ProfileChangeRequest {
+  id           Int           @id @default(autoincrement())
+  userType     String        // 'TASKER' | 'CLIENT'
+  userId       Int           // ID of the tasker or client
+  fieldName    String        // 'email' | 'phoneNumber' | 'password'
+  currentValue String?       // Current value (null for password)
+  newValue     String        // New value (hashed for password)
+  status       RequestStatus @default(PENDING)
+  reviewedBy   Int?          // Admin ID who reviewed
+  reviewedAt   DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([userType, userId])
+  @@index([status])
+}
+
+// ENUM FOR REQUEST STATUS
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }

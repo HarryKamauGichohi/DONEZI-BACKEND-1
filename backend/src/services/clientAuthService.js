@@ -112,3 +112,53 @@ export async function getClientTasks(clientId) {
     orderBy: { createdAt: "desc" },
   });
 }
+
+/**
+ * Delete a client account and all associated data.
+ */
+export async function deleteClientAccount(clientId) {
+  const id = typeof clientId === "string" ? parseInt(clientId, 10) : clientId;
+
+  return prisma.$transaction(async (tx) => {
+    // 1. Delete messages
+    await tx.message.deleteMany({
+      where: {
+        OR: [
+          { senderType: "CLIENT", senderId: id },
+          { receiverType: "CLIENT", receiverId: id },
+        ],
+      },
+    });
+
+    // 2. Delete all tasks posted by this client
+    // Note: We need to handle related Bids and Reviews first
+    const clientTasks = await tx.task.findMany({
+      where: { clientId: id },
+      select: { id: true },
+    });
+
+    const taskIds = clientTasks.map((t) => t.id);
+
+    if (taskIds.length > 0) {
+      // 2a. Delete reviews for these tasks
+      await tx.review.deleteMany({
+        where: { taskId: { in: taskIds } },
+      });
+
+      // 2b. Delete bids for these tasks
+      await tx.bid.deleteMany({
+        where: { taskId: { in: taskIds } },
+      });
+
+      // 2c. Delete tasks
+      await tx.task.deleteMany({
+        where: { id: { in: taskIds } },
+      });
+    }
+
+    // 3. Delete the client record
+    return tx.client.delete({
+      where: { id },
+    });
+  });
+}

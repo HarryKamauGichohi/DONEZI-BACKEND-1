@@ -29,6 +29,7 @@ export async function handleAdminLogin(req, res) {
       admin: {
         id: admin.id,
         email: admin.email,
+        isMasterAdmin: admin.isMasterAdmin,
         createdAt: admin.createdAt,
       },
     });

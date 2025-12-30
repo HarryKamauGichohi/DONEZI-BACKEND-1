@@ -11,14 +11,15 @@ import {
   handleUpdateTaskStatus,
 } from "../controllers/taskController.js";
 import { authenticateTasker, authenticateClient } from "../middleware/authMiddleware.js";
+import { uploadTaskPhotos } from "../utils/upload.js";
 
 const router = express.Router();
 
 // POST /tasks (unauthenticated - for backward compatibility)
 router.post("/", handleCreateTask);
 
-// POST /tasks/client (authenticated - links task to client)
-router.post("/client", authenticateClient, handleCreateTaskAsClient);
+// POST /tasks/client (authenticated - links task to client, supports photo uploads)
+router.post("/client", authenticateClient, uploadTaskPhotos, handleCreateTaskAsClient);
 
 // GET /tasks
 router.get("/", handleListTasks);
@@ -36,3 +37,4 @@ router.post("/:taskId/assign", handleAssignTask);
 router.patch("/:taskId/status", handleUpdateTaskStatus);
 
 export default router;
+

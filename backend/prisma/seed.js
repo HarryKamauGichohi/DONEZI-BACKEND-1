@@ -30,6 +30,7 @@ async function main() {
     data: {
       email: adminEmail,
       passwordHash: passwordHash,
+      isMasterAdmin: true,
     },
   });
 

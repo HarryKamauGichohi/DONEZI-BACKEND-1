@@ -6,6 +6,7 @@ import {
   loginClient,
   getClientById,
   getClientTasks,
+  deleteClientAccount,
 } from "../services/clientAuthService.js";
 
 /**
@@ -177,18 +178,18 @@ export async function getMyTasks(req, res) {
           averageRating:
             bid.tasker.reviews.length > 0
               ? bid.tasker.reviews.reduce((sum, r) => sum + r.rating, 0) /
-                bid.tasker.reviews.length
+              bid.tasker.reviews.length
               : null,
         },
       })),
       assignedTasker: task.assignedTasker
         ? {
-            id: task.assignedTasker.id,
-            fullName: task.assignedTasker.fullName,
-            phoneNumber: task.assignedTasker.phoneNumber,
-            profilePhotoUrl: task.assignedTasker.profilePhotoUrl,
-            valueSummary: task.assignedTasker.valueSummary,
-          }
+          id: task.assignedTasker.id,
+          fullName: task.assignedTasker.fullName,
+          phoneNumber: task.assignedTasker.phoneNumber,
+          profilePhotoUrl: task.assignedTasker.profilePhotoUrl,
+          valueSummary: task.assignedTasker.valueSummary,
+        }
         : null,
       review: task.review,
     }));
@@ -201,6 +202,26 @@ export async function getMyTasks(req, res) {
     console.error("Error in getMyTasks:", error);
     return res.status(500).json({
       message: "An unexpected error occurred while fetching tasks.",
+    });
+  }
+}
+
+/**
+ * DELETE /clients/me
+ */
+export async function handleDeleteClientAccount(req, res) {
+  try {
+    const clientId = req.user.clientId;
+
+    await deleteClientAccount(clientId);
+
+    return res.status(200).json({
+      message: "Account and all associated tasks/data deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Error in handleDeleteClientAccount:", error);
+    return res.status(500).json({
+      message: "An unexpected error occurred while deleting the account.",
     });
   }
 }

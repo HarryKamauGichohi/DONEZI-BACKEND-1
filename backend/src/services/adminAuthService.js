@@ -4,14 +4,18 @@
 import bcrypt from "bcryptjs";          // compare admin passwords safely
 import prisma from "../utils/prisma.js"; // shared Prisma client
 import { generateToken } from "../utils/jwt.js"; // helper to create JWT tokens
- 
+
 /**
  * Log in an admin by email + password.
  */
 async function loginAdmin({ email, password }) {
+  console.log("[loginAdmin] Attempting login for email:", email);
+
   const admin = await prisma.admin.findUnique({
     where: { email },
   });
+
+  console.log("[loginAdmin] Admin found:", admin ? `ID ${admin.id}` : "NOT FOUND");
 
   if (!admin) {
     const error = new Error("Invalid email or password.");
@@ -19,7 +23,11 @@ async function loginAdmin({ email, password }) {
     throw error;
   }
 
+  console.log("[loginAdmin] passwordHash exists:", !!admin.passwordHash);
+  console.log("[loginAdmin] passwordHash starts with:", admin.passwordHash?.substring(0, 10) + "...");
+
   const isPasswordValid = await bcrypt.compare(password, admin.passwordHash);
+  console.log("[loginAdmin] Password comparison result:", isPasswordValid);
 
   if (!isPasswordValid) {
     const error = new Error("Invalid email or password.");
@@ -35,8 +43,19 @@ async function loginAdmin({ email, password }) {
 /**
  * Fetch all taskers (for admin dashboard).
  */
-async function listAllTaskers() {
+async function listAllTaskers({ search } = {}) {
+  const where = {};
+
+  if (search) {
+    where.OR = [
+      { fullName: { contains: search, mode: 'insensitive' } },
+      { email: { contains: search, mode: 'insensitive' } },
+      { phoneNumber: { contains: search, mode: 'insensitive' } },
+    ];
+  }
+
   return prisma.tasker.findMany({
+    where,
     orderBy: { createdAt: "desc" },
   });
 }

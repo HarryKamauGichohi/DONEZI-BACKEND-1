@@ -4,6 +4,7 @@
 import {
   signupTasker,
   loginTasker,
+  updateTaskerPortfolio,
 } from "../services/taskerAuthService.js";
 
 /**
@@ -18,12 +19,21 @@ export async function handleTaskerSignup(req, res) {
       password,
       confirmPassword,
       valueSummary,
+      proficientCategories,
     } = req.body;
 
-    if (!fullName || !email || !phoneNumber || !password || !confirmPassword) {
+    if (
+      !fullName ||
+      !email ||
+      !phoneNumber ||
+      !password ||
+      !confirmPassword ||
+      !proficientCategories ||
+      (Array.isArray(proficientCategories) && proficientCategories.length === 0)
+    ) {
       return res.status(400).json({
         message:
-          "fullName, email, phoneNumber, password, and confirmPassword are required.",
+          "fullName, email, phoneNumber, password, confirmPassword, and at least one proficient category are required.",
       });
     }
 
@@ -39,10 +49,10 @@ export async function handleTaskerSignup(req, res) {
       phoneNumber,
       password,
       valueSummary,
+      proficientCategories,
     });
 
-    const canBid =
-      tasker.status === "APPROVED" && tasker.isApproved === true;
+    const canBid = tasker.status === "APPROVED" && tasker.isApproved === true;
 
     return res.status(201).json({
       message: "Tasker signup successful.",
@@ -53,6 +63,7 @@ export async function handleTaskerSignup(req, res) {
         email: tasker.email,
         phoneNumber: tasker.phoneNumber,
         valueSummary: tasker.valueSummary,
+        proficientCategories: tasker.proficientCategories,
         status: tasker.status,
         isApproved: tasker.isApproved,
         canBid,
@@ -73,6 +84,42 @@ export async function handleTaskerSignup(req, res) {
     });
   }
 }
+
+/**
+ * Handle portfolio uploads (PATCH /taskers/me/portfolio)
+ */
+export async function handleUpdatePortfolio(req, res) {
+  try {
+    const taskerId = req.user.taskerId;
+
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ message: "No files uploaded." });
+    }
+
+    const portfolioUrls = req.files.map((file) => {
+      // Extract relative path from absolute path
+      const absolutePath = file.path;
+      const uploadsIndex = absolutePath.lastIndexOf("uploads");
+      if (uploadsIndex === -1) {
+        return "uploads/" + file.filename;
+      }
+      return absolutePath.substring(uploadsIndex).replace(/\\/g, "/");
+    });
+
+    const tasker = await updateTaskerPortfolio(taskerId, portfolioUrls);
+
+    return res.status(200).json({
+      message: "Portfolio updated successfully.",
+      portfolioUrls: tasker.portfolioUrls,
+    });
+  } catch (error) {
+    console.error("Error in handleUpdatePortfolio:", error);
+    return res.status(500).json({
+      message: "An unexpected error occurred while updating portfolio.",
+    });
+  }
+}
+
 
 /**
  * Handle Tasker login.
@@ -101,9 +148,19 @@ export async function handleTaskerLogin(req, res) {
         email: tasker.email,
         phoneNumber: tasker.phoneNumber,
         valueSummary: tasker.valueSummary,
+        proficientCategories: tasker.proficientCategories,
+        transportMethod: tasker.transportMethod,
+        areasCovered: tasker.areasCovered,
+        excludedCategories: tasker.excludedCategories,
+        isAvailable: tasker.isAvailable,
         status: tasker.status,
         isApproved: tasker.isApproved,
+        approvedAt: tasker.approvedAt,
         canBid,
+        profilePhotoUrl: tasker.profilePhotoUrl,
+        idPhotoUrl: tasker.idPhotoUrl,
+        idPhotoBackUrl: tasker.idPhotoBackUrl,
+        selfieUrl: tasker.selfieUrl,
         createdAt: tasker.createdAt,
       },
     });

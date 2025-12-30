@@ -33,6 +33,7 @@ import adminRoutes from "./routes/adminRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import clientRoutes from "./routes/clientRoutes.js";
+import chatRoutes from "./routes/chatRoutes.js";
 
 app.use("/auth", authRoutes);
 app.use("/taskers", taskerRoutes);
@@ -40,6 +41,7 @@ app.use("/admin", adminRoutes);
 app.use("/tasks", taskRoutes);
 app.use("/reviews", reviewRoutes);
 app.use("/clients", clientRoutes);
+app.use("/chat", chatRoutes);
 
 app.get("/health", (req, res) => {
   res.json({ status: "ok", message: "Donezi backend is running" });

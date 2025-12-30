@@ -6,6 +6,7 @@ import prisma from "../utils/prisma.js";
 /**
  * Create a new task posted by a client.
  * clientId is optional for backward compatibility.
+ * photoUrls is optional array of uploaded photo paths.
  */
 export async function createTask({
   category,
@@ -14,15 +15,19 @@ export async function createTask({
   urgency,
   description,
   clientId,
+  photoUrls,
+  subcategory,
 }) {
   return prisma.task.create({
     data: {
       category,
+      subcategory,
       originLocation,
       destination,
       urgency,
       description,
       clientId: clientId || null,
+      photoUrls: photoUrls || [],
       // status defaults to OPEN via Prisma schema
     },
   });
@@ -31,10 +36,19 @@ export async function createTask({
 /**
  * Fetch tasks for the task feed.
  */
-export async function listTasks({ category, originLocation, urgency }) {
-  const where = {};
+export async function listTasks({ search, category, originLocation, destination, urgency, dateFrom, dateTo }) {
+  const where = {
+    status: "OPEN" // Only show open tasks in the feed
+  };
 
   if (category) where.category = category;
+
+  if (search) {
+    where.description = {
+      contains: search,
+      mode: "insensitive",
+    };
+  }
 
   if (originLocation) {
     where.originLocation = {
@@ -43,11 +57,35 @@ export async function listTasks({ category, originLocation, urgency }) {
     };
   }
 
+  if (destination) {
+    where.destination = {
+      contains: destination,
+      mode: "insensitive",
+    };
+  }
+
   if (urgency) where.urgency = urgency;
+
+  if (dateFrom || dateTo) {
+    where.createdAt = {};
+    if (dateFrom) where.createdAt.gte = new Date(dateFrom);
+    if (dateTo) where.createdAt.lte = new Date(dateTo);
+  }
 
   return prisma.task.findMany({
     where,
     orderBy: { createdAt: "desc" },
+    include: {
+      client: {
+        select: {
+          id: true,
+          username: true,
+        },
+      },
+      _count: {
+        select: { bids: true },
+      },
+    },
   });
 }
 

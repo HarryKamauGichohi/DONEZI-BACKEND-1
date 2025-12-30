@@ -17,6 +17,7 @@ export async function signupTasker({
   phoneNumber,
   password,
   valueSummary,
+  proficientCategories,
 }) {
   // Check if email already exists
   const existingTasker = await prisma.tasker.findUnique({
@@ -40,6 +41,7 @@ export async function signupTasker({
       phoneNumber,
       passwordHash,
       valueSummary,
+      proficientCategories: proficientCategories || [],
       serviceCategories: [],
       areasCovered: [],
     },
@@ -50,6 +52,21 @@ export async function signupTasker({
 
   return { tasker, token };
 }
+
+/**
+ * Update tasker portfolio (photos, videos, documents).
+ */
+export async function updateTaskerPortfolio(taskerId, portfolioUrls) {
+  const id = typeof taskerId === "string" ? parseInt(taskerId, 10) : taskerId;
+
+  return prisma.tasker.update({
+    where: { id },
+    data: {
+      portfolioUrls: portfolioUrls,
+    },
+  });
+}
+
 
 /**
  * Log in an existing tasker.
@@ -139,5 +156,46 @@ export async function updateTaskerProfile(
   return prisma.tasker.update({
     where: { id },
     data: dataToUpdate,
+  });
+}
+
+/**
+ * Delete a tasker account and all associated data.
+ */
+export async function deleteTaskerAccount(taskerId) {
+  const id = typeof taskerId === "string" ? parseInt(taskerId, 10) : taskerId;
+
+  // Use a transaction to ensure all-or-nothing deletion
+  return prisma.$transaction(async (tx) => {
+    // 1. Delete messages
+    await tx.message.deleteMany({
+      where: {
+        OR: [
+          { senderType: "TASKER", senderId: id },
+          { receiverType: "TASKER", receiverId: id },
+        ],
+      },
+    });
+
+    // 2. Delete reviews (sent or received by this tasker - though taskers only receive reviews)
+    await tx.review.deleteMany({
+      where: { taskerId: id },
+    });
+
+    // 3. Delete bids
+    await tx.bid.deleteMany({
+      where: { taskerId: id },
+    });
+
+    // 4. Update tasks assigned to this tasker (set assignedTaskerId to null)
+    await tx.task.updateMany({
+      where: { assignedTaskerId: id },
+      data: { assignedTaskerId: null, status: "OPEN" }, // Revert to OPEN if assigned tasker is deleted
+    });
+
+    // 5. Delete the tasker record
+    return tx.tasker.delete({
+      where: { id },
+    });
   });
 }

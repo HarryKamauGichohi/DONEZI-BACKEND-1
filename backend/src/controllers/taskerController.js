@@ -6,6 +6,7 @@ import {
   getTaskerById,
   updateTaskerMedia,
   updateTaskerProfile,
+  deleteTaskerAccount,
 } from "../services/taskerAuthService.js";
 import {
   getTaskerBids,
@@ -40,6 +41,7 @@ export async function getCurrentTasker(req, res) {
         email: tasker.email,
         phoneNumber: tasker.phoneNumber,
         valueSummary: tasker.valueSummary,
+        proficientCategories: tasker.proficientCategories,
         transportMethod: tasker.transportMethod,
         areasCovered: tasker.areasCovered,
         excludedCategories: tasker.excludedCategories,
@@ -314,11 +316,11 @@ export async function getMyCompletedTasks(req, res) {
         createdAt: task.createdAt,
         review: task.review
           ? {
-              id: task.review.id,
-              rating: task.review.rating,
-              comment: task.review.comment,
-              createdAt: task.review.createdAt,
-            }
+            id: task.review.id,
+            rating: task.review.rating,
+            comment: task.review.comment,
+            createdAt: task.review.createdAt,
+          }
           : null,
       })),
     });
@@ -369,6 +371,26 @@ export async function handleStartTask(req, res) {
 
     return res.status(500).json({
       message: "An unexpected error occurred while starting the task.",
+    });
+  }
+}
+
+/**
+ * DELETE /taskers/me
+ */
+export async function handleDeleteTaskerAccount(req, res) {
+  try {
+    const taskerId = req.user.taskerId;
+
+    await deleteTaskerAccount(taskerId);
+
+    return res.status(200).json({
+      message: "Tasker account and all associated data deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Error in handleDeleteTaskerAccount:", error);
+    return res.status(500).json({
+      message: "An unexpected error occurred while deleting your tasker account.",
     });
   }
 }

@@ -217,3 +217,14 @@ enum RequestStatus {
   APPROVED
   REJECTED
 }
+
+// FEEDBACK MODEL
+// Represents feedback submitted by users from the "Our commitment" section.
+model Feedback {
+  id        Int      @id @default(autoincrement())
+  index     Int      // Progressive index: 1, 2, 3...
+  content   String
+  senderId  Int?     // Optional: if logged in
+  senderType String?  // 'CLIENT' | 'TASKER'
+  createdAt DateTime @default(now())
+}
